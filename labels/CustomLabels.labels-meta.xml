@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomLabels xmlns="http://soap.sforce.com/2006/04/metadata">
+    <labels>
+        <fullName>HTTP_AuthenticationFailed</fullName>
+        <language>en_US</language>
+        <protected>true</protected>
+        <shortDescription>HTTP Authentication Failed</shortDescription>
+        <value>Authentication failed:</value>
+    </labels>
+    <labels>
+        <fullName>HTTP_AuthorizationFailed</fullName>
+        <language>en_US</language>
+        <protected>true</protected>
+        <shortDescription>HTTP Authorization Failed</shortDescription>
+        <value>Authorization failed:</value>
+    </labels>
+    <labels>
+        <fullName>HTTP_ClientError</fullName>
+        <language>en_US</language>
+        <protected>true</protected>
+        <shortDescription>HTTP Client Error</shortDescription>
+        <value>Client error:</value>
+    </labels>
+    <labels>
+        <fullName>HTTP_ServerError</fullName>
+        <language>en_US</language>
+        <protected>true</protected>
+        <shortDescription>HTTP Server Error</shortDescription>
+        <value>Server error:</value>
+    </labels>
+    <labels>
+        <fullName>HTTP_ServiceUnavailable</fullName>
+        <language>en_US</language>
+        <protected>true</protected>
+        <shortDescription>HTTP Service Unavailable</shortDescription>
+        <value>Service unavailable:</value>
+    </labels>
+    <labels>
+        <fullName>HTTP_ResourceNotFound</fullName>
+        <language>en_US</language>
+        <protected>true</protected>
+        <shortDescription>HTTP Resource Not Found</shortDescription>
+        <value>Resource not found:</value>
+    </labels>
+    <labels>
+        <fullName>HTTP_RateLimitExceeded</fullName>
+        <language>en_US</language>
+        <protected>true</protected>
+        <shortDescription>HTTP Rate Limit Exceeded</shortDescription>
+        <value>Rate limit exceeded:</value>
+    </labels>
+</CustomLabels>
