@@ -187,7 +187,9 @@ public abstract with sharing class HttpClient {
     calloutCount++;
     if (calloutCount >= CALLOUT_WARNING_THRESHOLD) {
       Logger.warn(
-        'Approaching callout limit: ' + calloutCount + '/100',
+        'Approaching callout limit: ' +
+          calloutCount +
+          '/100. Consider using bulk API patterns or Queueable chaining for high-volume operations.',
         'HttpClient'
       );
     }
@@ -227,9 +229,13 @@ public abstract with sharing class HttpClient {
     if (body.length() > 2000) {
       body = body.substring(0, 2000) + '... [truncated]';
     }
-    // Redact common sensitive patterns
+    // Redact sensitive patterns (case-insensitive)
+    // Covers: password, token, apiKey, api_key, secret, client_secret,
+    // private_key, access_token, refresh_token, authorization, bearer, credential
     body = body.replaceAll(
-      '(?i)"(password|token|apiKey|api_key|secret|authorization|bearer)"\\s*:\\s*"[^"]*"',
+      '(?i)"(password|token|api_?key|secret|client_secret|private_key|' +
+        'access_token|refresh_token|authorization|bearer|credential[s]?)"' +
+        '\\s*:\\s*"[^"]*"',
       '"$1": "***REDACTED***"'
     );
     return body;
@@ -813,7 +819,11 @@ public abstract with sharing class HttpClient {
     // Check for success status codes (2xx)
     Integer statusCode = httpResp.getStatusCode();
     if (statusCode < 200 || statusCode >= 300) {
-      throw new CalloutException('Unexpected status code: ' + statusCode);
+      throw new CalloutException(
+        'Received non-success status code ' +
+          statusCode +
+          '. Expected 2xx for binary download.'
+      );
     }
 
     // Return response as Blob
