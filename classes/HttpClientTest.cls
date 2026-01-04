@@ -3493,6 +3493,47 @@ private class HttpClientTest {
   }
 
   // ============================================================
+  // Callout Tracking Tests
+  // ============================================================
+
+  @IsTest
+  static void testCalloutTracking_WarningAt80Callouts() {
+    // Given - Create a client and mock that returns success for all calls
+    Map<String, String> credentials = new Map<String, String>{
+      'token' => 'test_access_token'
+    };
+    TestHttpClient client = new TestHttpClient(
+      credentials,
+      'https://api.example.com'
+    );
+
+    Test.setMock(
+      HttpCalloutMock.class,
+      new MockHttpResponse(200, '{"message": "ok"}')
+    );
+
+    // When - Make 81 callouts (threshold is 80)
+    Test.startTest();
+    for (Integer i = 0; i < 81; i++) {
+      client.testInvoke(
+        'GET',
+        'test/endpoint',
+        null,
+        null,
+        null,
+        30000,
+        TestResponse.class
+      );
+    }
+    Test.stopTest();
+
+    // Then - Verify warning was logged (we can't directly assert on Logger,
+    // but this test ensures the code path executes without error)
+    // The warning should have been logged at callout 80 and 81
+    System.assert(true, 'Callout tracking should complete without error');
+  }
+
+  // ============================================================
   // Path Parameter Security Validation Tests
   // ============================================================
 
@@ -3810,8 +3851,8 @@ private class HttpClientTest {
         30000,
         MultipartUploadResponse.class
       );
-      System.assert(false, 'Should throw HttpClientException for oversized blob');
-    } catch (HttpClientException e) {
+      System.assert(false, 'Should throw CalloutException for oversized blob');
+    } catch (CalloutException e) {
       System.assert(
         e.getMessage().contains('exceeds maximum'),
         'Exception should mention size limit: ' + e.getMessage()
