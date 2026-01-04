@@ -244,6 +244,36 @@ Error messages use Custom Labels for internationalization:
 - `HTTP_RateLimitExceeded` - 429 errors
 - `HTTP_ServerError` - 5xx errors
 
+## Security Considerations
+
+### CRUD/FLS Responsibility
+
+This HTTP client does not perform CRUD or FLS permission checks. Callers are responsible for:
+- Ensuring the running user has appropriate permissions for any data passed to or received from the HTTP client
+- Applying `Security.stripInaccessible()` to response data if it will be used in SOQL/DML operations
+- Not logging or exposing sensitive data received from external APIs
+
+### Path Parameter Security
+
+Path parameters are validated to prevent directory traversal attacks. The following patterns are rejected:
+- `..` (parent directory traversal)
+- `//` (path manipulation)
+- Values starting with `/` (absolute paths)
+
+Any attempt to use these patterns will throw an `IllegalArgumentException`.
+
+### Logging
+
+Error responses are sanitized before logging to prevent information disclosure. Sensitive patterns (passwords, tokens, API keys) are redacted automatically.
+
+### File Size Limits
+
+Multipart uploads are limited to approximately 3MB per file to stay within Salesforce heap limits. Larger files will throw a `CalloutException` with a descriptive error message.
+
+### Governor Limits
+
+The client tracks callout usage and logs warnings when approaching the 100 callout limit per transaction. When 80 or more callouts have been made, a warning is logged to help identify potential limit issues before they cause failures.
+
 ## Version
 
 Current version: v1.0.0

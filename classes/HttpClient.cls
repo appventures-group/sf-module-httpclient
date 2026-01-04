@@ -4,6 +4,13 @@
  *              request building, response parsing, and error handling
  */
 public abstract with sharing class HttpClient {
+  // Maximum blob size for multipart uploads (~3MB to stay within 6MB heap limit after base64 encoding)
+  private static final Integer MAX_BLOB_SIZE_BYTES = 3000000;
+
+  // Callout tracking for governor limit protection
+  private static Integer calloutCount = 0;
+  private static final Integer CALLOUT_WARNING_THRESHOLD = 80;
+
   // Reserved keywords that cannot be used as JSON field names
   private static final Set<String> RESERVED_KEYWORDS = new Set<String>{
     'abstract',
@@ -173,6 +180,61 @@ public abstract with sharing class HttpClient {
   }
 
   /**
+   * @description Tracks callout usage and logs warning when approaching governor limit
+   */
+  private void trackCallout() {
+    calloutCount++;
+    if (calloutCount >= CALLOUT_WARNING_THRESHOLD) {
+      Logger.warn(
+        'Approaching callout limit: ' + calloutCount + '/100',
+        'HttpClient'
+      );
+    }
+  }
+
+  /**
+   * @description Validates a path parameter value for security
+   *              Prevents directory traversal attacks by rejecting dangerous patterns
+   * @param key The parameter name (for error messaging)
+   * @param value The parameter value to validate
+   * @throws IllegalArgumentException if the value contains dangerous patterns
+   */
+  private void validatePathParameter(String key, String value) {
+    if (value == null) {
+      throw new IllegalArgumentException(
+        'Path parameter ' + key + ' cannot be null'
+      );
+    }
+    if (value.contains('..') || value.contains('//') || value.startsWith('/')) {
+      throw new IllegalArgumentException(
+        'Path parameter ' + key + ' contains invalid characters'
+      );
+    }
+  }
+
+  /**
+   * @description Sanitizes response body for logging to prevent information disclosure
+   *              Redacts sensitive patterns like passwords, tokens, API keys
+   * @param body The response body to sanitize
+   * @return Sanitized body safe for logging
+   */
+  private String sanitizeForLogging(String body) {
+    if (String.isBlank(body)) {
+      return body;
+    }
+    // Truncate very long responses
+    if (body.length() > 2000) {
+      body = body.substring(0, 2000) + '... [truncated]';
+    }
+    // Redact common sensitive patterns
+    body = body.replaceAll(
+      '(?i)"(password|token|apiKey|api_key|secret|authorization|bearer)"\\s*:\\s*"[^"]*"',
+      '"$1": "***REDACTED***"'
+    );
+    return body;
+  }
+
+  /**
    * @description Parses JSONL (JSON Lines) response into a list of objects
    * @param jsonlResponse The JSONL response string
    * @param responseType The type to deserialize each line to
@@ -242,6 +304,8 @@ public abstract with sharing class HttpClient {
     if (pathParameters != null) {
       for (String key : pathParameters.keySet()) {
         String value = pathParameters.get(key);
+        // Validate path parameter to prevent directory traversal attacks
+        validatePathParameter(key, value);
         // {+key} = expanded form, no encoding (allows slashes in path)
         endpoint = endpoint.replace('{+' + key + '}', value);
         // {key} = normal form, URL encode to handle special characters
@@ -290,6 +354,16 @@ public abstract with sharing class HttpClient {
         // Handle Blob fields (binary file data)
         if (fieldValue instanceof Blob) {
           Blob blobData = (Blob) fieldValue;
+          // Validate blob size to prevent heap limit issues
+          if (blobData.size() > MAX_BLOB_SIZE_BYTES) {
+            throw new CalloutException(
+              'File size ' +
+                blobData.size() +
+                ' bytes exceeds maximum allowed size of ' +
+                MAX_BLOB_SIZE_BYTES +
+                ' bytes for synchronous uploads'
+            );
+          }
           String filename = fieldName; // Use field name as filename by default
 
           bodyParts.add(
@@ -358,23 +432,20 @@ public abstract with sharing class HttpClient {
       Logger.fine(logMessage, 'HttpClient.multipartInvoke');
     }
 
+    // Track callout for governor limit protection
+    trackCallout();
+
     // Execute HTTP call
     Http http = new Http();
     HttpResponse httpResp = http.send(httpReq);
 
-    // Handle error response
+    // Handle error response (4xx and 5xx status codes)
     if (httpResp.getStatusCode() >= 400) {
       handleErrorResponse(httpResp);
     }
 
     // Get response body
     String responseBody = httpResp.getBody();
-
-    // Handle non-2xx status codes
-    Integer statusCode = httpResp.getStatusCode();
-    if (statusCode < 200 || statusCode >= 300) {
-      return responseBody;
-    }
 
     // Return void for operations that have no response body
     if (String.isBlank(responseBody)) {
@@ -448,6 +519,8 @@ public abstract with sharing class HttpClient {
     if (pathParameters != null) {
       for (String key : pathParameters.keySet()) {
         String value = pathParameters.get(key);
+        // Validate path parameter to prevent directory traversal attacks
+        validatePathParameter(key, value);
         // {+key} = expanded form, no encoding (allows slashes in path)
         endpoint = endpoint.replace('{+' + key + '}', value);
         // {key} = normal form, URL encode to handle special characters
@@ -496,11 +569,11 @@ public abstract with sharing class HttpClient {
 
     httpReq.setTimeout(timeOutInMs != null ? timeOutInMs : 120000); // Default 120 seconds
 
-    // Add request body for POST/PATCH methods
+    // Add request body for POST/PUT/PATCH methods
     String jsonBody = null;
     Boolean isBlobBody = false;
     Boolean isStringBody = false;
-    if (method == 'POST' || method == 'PATCH') {
+    if (method == 'POST' || method == 'PUT' || method == 'PATCH') {
       if (requestBody != null) {
         // Handle Blob bodies separately (e.g., file uploads to GCS)
         if (requestBody instanceof Blob) {
@@ -522,7 +595,7 @@ public abstract with sharing class HttpClient {
           httpReq.setBody(jsonBody);
         }
       } else {
-        // POST/PATCH with null body - set Content-Length: 0
+        // POST/PUT/PATCH with null body - set Content-Length: 0
         httpReq.setHeader('Content-Length', '0');
       }
     }
@@ -578,6 +651,9 @@ public abstract with sharing class HttpClient {
 
       Logger.fine(logMessage, 'HttpClient.invoke');
     }
+
+    // Track callout for governor limit protection
+    trackCallout();
 
     // Execute HTTP call
     Http http = new Http();
@@ -648,6 +724,8 @@ public abstract with sharing class HttpClient {
     if (pathParameters != null) {
       for (String key : pathParameters.keySet()) {
         String value = pathParameters.get(key);
+        // Validate path parameter to prevent directory traversal attacks
+        validatePathParameter(key, value);
         // {+key} = expanded form, no encoding (allows slashes in path)
         endpoint = endpoint.replace('{+' + key + '}', value);
         // {key} = normal form, URL encode to handle special characters
@@ -718,6 +796,9 @@ public abstract with sharing class HttpClient {
       logMessage += '========================================';
       Logger.fine(logMessage, 'HttpClient.invokeForBlob');
     }
+
+    // Track callout for governor limit protection
+    trackCallout();
 
     // Execute HTTP call
     Http http = new Http();
@@ -835,10 +916,14 @@ public abstract with sharing class HttpClient {
             }
           }
         } else {
-          // Skip image fields entirely to save heap space
+          // Skip image data fields to save heap space - only filter fields likely to contain base64 image data
+          String lowerFieldName = fieldName.toLowerCase();
           if (
-            fieldName.toLowerCase().equals('image') ||
-            fieldName.toLowerCase().startsWith('image')
+            lowerFieldName.equals('image') ||
+            lowerFieldName.equals('imagedata') ||
+            lowerFieldName.equals('imagebase64') ||
+            lowerFieldName.equals('image_data') ||
+            lowerFieldName.equals('image_base64')
           ) {
             parser.nextToken(); // move to value
             parser.skipChildren(); // skip the entire image value
@@ -847,7 +932,7 @@ public abstract with sharing class HttpClient {
           }
 
           // Add _x suffix to reserved keywords for inbound responses
-          if (RESERVED_KEYWORDS.contains(fieldName.toLowerCase())) {
+          if (RESERVED_KEYWORDS.contains(lowerFieldName)) {
             fieldName = fieldName + '_x';
           }
         }
@@ -926,16 +1011,18 @@ public abstract with sharing class HttpClient {
       }
     }
 
-    // Log response body
-    logMessage += '\n----- Response Body -----\n';
+    // Log response body (sanitized to prevent information disclosure)
+    logMessage += '\n----- Response Body (Sanitized) -----\n';
     if (String.isNotBlank(responseBody)) {
+      // Sanitize response body before logging to redact sensitive data
+      String sanitizedBody = sanitizeForLogging(responseBody);
       // Try to pretty print JSON if possible
       try {
-        Object jsonObj = JSON.deserializeUntyped(responseBody);
+        Object jsonObj = JSON.deserializeUntyped(sanitizedBody);
         logMessage += JSON.serializePretty(jsonObj) + '\n';
       } catch (Exception e) {
         // If not JSON, log as-is
-        logMessage += responseBody + '\n';
+        logMessage += sanitizedBody + '\n';
       }
     } else {
       logMessage += '[Empty Response Body]\n';
@@ -982,31 +1069,25 @@ public abstract with sharing class HttpClient {
       );
     }
 
-    // Throw appropriate exception based on status code
+    // Build full error message based on status code
+    String fullErrorMessage;
     if (statusCode == 400) {
-      throw new CalloutException(errorMessage);
+      fullErrorMessage = System.Label.HTTP_ClientError + ' ' + errorMessage;
     } else if (statusCode == 401) {
-      throw new CalloutException(
-        System.Label.HTTP_AuthenticationFailed + ' ' + errorMessage
-      );
+      fullErrorMessage = System.Label.HTTP_AuthenticationFailed + ' ' + errorMessage;
     } else if (statusCode == 403) {
-      throw new CalloutException(
-        System.Label.HTTP_AuthorizationFailed + ' ' + errorMessage
-      );
+      fullErrorMessage = System.Label.HTTP_AuthorizationFailed + ' ' + errorMessage;
     } else if (statusCode == 404) {
-      throw new CalloutException(
-        System.Label.HTTP_ResourceNotFound + ' ' + errorMessage
-      );
+      fullErrorMessage = System.Label.HTTP_ResourceNotFound + ' ' + errorMessage;
     } else if (statusCode == 429) {
-      throw new CalloutException(
-        System.Label.HTTP_RateLimitExceeded + ' ' + errorMessage
-      );
+      fullErrorMessage = System.Label.HTTP_RateLimitExceeded + ' ' + errorMessage;
     } else if (statusCode >= 500) {
-      throw new CalloutException(
-        System.Label.HTTP_ServerError + ' ' + errorMessage
-      );
+      fullErrorMessage = System.Label.HTTP_ServerError + ' ' + errorMessage;
     } else {
-      throw new CalloutException(errorMessage);
+      fullErrorMessage = errorMessage;
     }
+
+    // Throw HttpClientException with status code and response body for programmatic handling
+    throw new HttpClientException(fullErrorMessage, statusCode, responseBody);
   }
 }

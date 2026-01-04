@@ -706,8 +706,9 @@ private class HttpClientTest {
       'https://api.example.com'
     );
 
-    // JSON with image field that should be filtered out
-    String jsonResponse = '{"message": "success", "image": {"data": "base64data"}, "imageUrl": "http://example.com/image.jpg", "code": 200}';
+    // JSON with 'image' field that should be filtered out
+    // 'imageUrl' is NOT filtered since it's not likely to contain base64 data
+    String jsonResponse = '{"message": "success", "image": {"data": "base64data"}, "code": 200}';
 
     // When
     Test.startTest();
@@ -721,7 +722,7 @@ private class HttpClientTest {
     System.assertNotEquals(null, response, 'Response should not be null');
     System.assertEquals('success', response.message, 'Message should match');
     System.assertEquals(200, response.code, 'Code should match');
-    // Image fields should be filtered out during parsing
+    // The 'image' field should be filtered out during parsing
   }
 
   @IsTest
@@ -804,8 +805,12 @@ private class HttpClientTest {
     Test.startTest();
     try {
       client.testHandleErrorResponse(errorResponse);
-      System.assert(false, 'Should throw CalloutException');
-    } catch (CalloutException e) {
+      System.assert(false, 'Should throw HttpClientException');
+    } catch (HttpClientException e) {
+      System.assert(
+        e.getMessage().contains(System.Label.HTTP_ClientError),
+        'Exception message should contain Custom Label'
+      );
       System.assert(
         e.getMessage().contains('400'),
         'Exception message should contain status code'
@@ -838,8 +843,8 @@ private class HttpClientTest {
     Test.startTest();
     try {
       client.testHandleErrorResponse(errorResponse);
-      System.assert(false, 'Should throw CalloutException');
-    } catch (CalloutException e) {
+      System.assert(false, 'Should throw HttpClientException');
+    } catch (HttpClientException e) {
       System.assert(
         e.getMessage().contains(System.Label.HTTP_AuthenticationFailed),
         'Exception message should contain Custom Label'
@@ -872,8 +877,8 @@ private class HttpClientTest {
     Test.startTest();
     try {
       client.testHandleErrorResponse(errorResponse);
-      System.assert(false, 'Should throw CalloutException');
-    } catch (CalloutException e) {
+      System.assert(false, 'Should throw HttpClientException');
+    } catch (HttpClientException e) {
       System.assert(
         e.getMessage().contains('Authorization failed'),
         'Exception message should contain authorization error'
@@ -906,8 +911,8 @@ private class HttpClientTest {
     Test.startTest();
     try {
       client.testHandleErrorResponse(errorResponse);
-      System.assert(false, 'Should throw CalloutException');
-    } catch (CalloutException e) {
+      System.assert(false, 'Should throw HttpClientException');
+    } catch (HttpClientException e) {
       System.assert(
         e.getMessage().contains('Resource not found'),
         'Exception message should contain not found error'
@@ -936,8 +941,8 @@ private class HttpClientTest {
     Test.startTest();
     try {
       client.testHandleErrorResponse(errorResponse);
-      System.assert(false, 'Should throw CalloutException');
-    } catch (CalloutException e) {
+      System.assert(false, 'Should throw HttpClientException');
+    } catch (HttpClientException e) {
       System.assert(
         e.getMessage().contains('Rate limit exceeded'),
         'Exception message should contain rate limit error'
@@ -966,8 +971,8 @@ private class HttpClientTest {
     Test.startTest();
     try {
       client.testHandleErrorResponse(errorResponse);
-      System.assert(false, 'Should throw CalloutException');
-    } catch (CalloutException e) {
+      System.assert(false, 'Should throw HttpClientException');
+    } catch (HttpClientException e) {
       System.assert(
         e.getMessage().contains('Server error'),
         'Exception message should contain server error'
@@ -1000,8 +1005,8 @@ private class HttpClientTest {
     Test.startTest();
     try {
       client.testHandleErrorResponse(errorResponse);
-      System.assert(false, 'Should throw CalloutException');
-    } catch (CalloutException e) {
+      System.assert(false, 'Should throw HttpClientException');
+    } catch (HttpClientException e) {
       System.assert(
         e.getMessage().contains('500'),
         'Exception message should contain status code'
@@ -1032,8 +1037,8 @@ private class HttpClientTest {
     Test.startTest();
     try {
       client.testHandleErrorResponse(errorResponse);
-      System.assert(false, 'Should throw CalloutException');
-    } catch (CalloutException e) {
+      System.assert(false, 'Should throw HttpClientException');
+    } catch (HttpClientException e) {
       System.assert(
         e.getMessage().contains('Validation failed'),
         'Exception message should contain main error'
@@ -1099,6 +1104,8 @@ private class HttpClientTest {
       'https://api.example.com'
     );
 
+    // Only 'image' and image data fields (imageData, imageBase64, image_data, image_base64) are filtered
+    // imageUrl and other image-prefixed fields are NOT filtered
     String jsonInput = '{"message": "test", "image": {"data": "base64"}, "imageUrl": "http://example.com", "otherField": "keep"}';
     JSONParser parser = JSON.createParser(jsonInput);
     parser.nextToken(); // Move to first token
@@ -1116,9 +1123,10 @@ private class HttpClientTest {
       !result.contains('"image"'),
       'Image field should be filtered out'
     );
+    // imageUrl is NOT filtered since it's not likely to contain base64 data
     System.assert(
-      !result.contains('"imageUrl"'),
-      'ImageUrl field should be filtered out'
+      result.contains('"imageUrl"'),
+      'imageUrl should NOT be filtered (it is a URL, not base64 data)'
     );
     System.assert(
       result.contains('"message"'),
@@ -2221,8 +2229,8 @@ private class HttpClientTest {
         60000,
         TestResponse.class
       );
-      System.assert(false, 'Should throw CalloutException');
-    } catch (CalloutException e) {
+      System.assert(false, 'Should throw HttpClientException');
+    } catch (HttpClientException e) {
       System.assert(
         e.getMessage().contains('400'),
         'Exception should contain status code'
@@ -2859,8 +2867,8 @@ private class HttpClientTest {
         30000,
         MultipartUploadResponse.class
       );
-      System.assert(false, 'Should throw CalloutException');
-    } catch (CalloutException e) {
+      System.assert(false, 'Should throw HttpClientException');
+    } catch (HttpClientException e) {
       System.assert(
         e.getMessage().contains('400'),
         'Exception should contain status code'
@@ -2908,8 +2916,8 @@ private class HttpClientTest {
         30000,
         MultipartUploadResponse.class
       );
-      System.assert(false, 'Should throw CalloutException');
-    } catch (CalloutException e) {
+      System.assert(false, 'Should throw HttpClientException');
+    } catch (HttpClientException e) {
       System.assert(
         e.getMessage().contains('Server error'),
         'Exception should mention server error'
@@ -3273,8 +3281,8 @@ private class HttpClientTest {
         null,
         60000
       );
-      System.assert(false, 'Should throw CalloutException for 404');
-    } catch (CalloutException e) {
+      System.assert(false, 'Should throw HttpClientException for 404');
+    } catch (HttpClientException e) {
       System.assert(
         e.getMessage().contains('404') ||
         e.getMessage().contains('Resource not found'),
@@ -3312,8 +3320,8 @@ private class HttpClientTest {
         null,
         60000
       );
-      System.assert(false, 'Should throw CalloutException for 500');
-    } catch (CalloutException e) {
+      System.assert(false, 'Should throw HttpClientException for 500');
+    } catch (HttpClientException e) {
       System.assert(
         e.getMessage().contains('500') ||
         e.getMessage().contains('Server error'),
@@ -3482,5 +3490,496 @@ private class HttpClientTest {
       'Result should not be null even for empty blob'
     );
     System.assertEquals(0, result.size(), 'Empty blob should have size 0');
+  }
+
+  // ============================================================
+  // Path Parameter Security Validation Tests
+  // ============================================================
+
+  @IsTest
+  static void testInvoke_PathParameterWithDotDot_ThrowsException() {
+    // Given
+    Map<String, String> credentials = new Map<String, String>{
+      'token' => 'test_access_token'
+    };
+    TestHttpClient client = new TestHttpClient(
+      credentials,
+      'https://api.example.com'
+    );
+
+    Map<String, String> pathParams = new Map<String, String>{
+      'id' => '../../../etc/passwd'
+    };
+
+    Test.setMock(
+      HttpCalloutMock.class,
+      new MockHttpResponse(200, '{"message": "success"}')
+    );
+
+    // When/Then
+    Test.startTest();
+    try {
+      client.testInvoke(
+        'GET',
+        'resources/{id}',
+        pathParams,
+        null,
+        null,
+        60000,
+        TestResponse.class
+      );
+      System.assert(
+        false,
+        'Should throw IllegalArgumentException for path traversal'
+      );
+    } catch (IllegalArgumentException e) {
+      System.assert(
+        e.getMessage().contains('invalid characters'),
+        'Exception should mention invalid characters: ' + e.getMessage()
+      );
+    }
+    Test.stopTest();
+  }
+
+  @IsTest
+  static void testInvoke_PathParameterWithDoubleSlash_ThrowsException() {
+    // Given
+    Map<String, String> credentials = new Map<String, String>{
+      'token' => 'test_access_token'
+    };
+    TestHttpClient client = new TestHttpClient(
+      credentials,
+      'https://api.example.com'
+    );
+
+    Map<String, String> pathParams = new Map<String, String>{
+      'path' => 'foo//bar'
+    };
+
+    Test.setMock(
+      HttpCalloutMock.class,
+      new MockHttpResponse(200, '{"message": "success"}')
+    );
+
+    // When/Then
+    Test.startTest();
+    try {
+      client.testInvoke(
+        'GET',
+        'resources/{path}',
+        pathParams,
+        null,
+        null,
+        60000,
+        TestResponse.class
+      );
+      System.assert(
+        false,
+        'Should throw IllegalArgumentException for double slash'
+      );
+    } catch (IllegalArgumentException e) {
+      System.assert(
+        e.getMessage().contains('invalid characters'),
+        'Exception should mention invalid characters: ' + e.getMessage()
+      );
+    }
+    Test.stopTest();
+  }
+
+  @IsTest
+  static void testInvoke_PathParameterStartingWithSlash_ThrowsException() {
+    // Given
+    Map<String, String> credentials = new Map<String, String>{
+      'token' => 'test_access_token'
+    };
+    TestHttpClient client = new TestHttpClient(
+      credentials,
+      'https://api.example.com'
+    );
+
+    Map<String, String> pathParams = new Map<String, String>{
+      'path' => '/absolute/path'
+    };
+
+    Test.setMock(
+      HttpCalloutMock.class,
+      new MockHttpResponse(200, '{"message": "success"}')
+    );
+
+    // When/Then
+    Test.startTest();
+    try {
+      client.testInvoke(
+        'GET',
+        'resources/{path}',
+        pathParams,
+        null,
+        null,
+        60000,
+        TestResponse.class
+      );
+      System.assert(
+        false,
+        'Should throw IllegalArgumentException for absolute path'
+      );
+    } catch (IllegalArgumentException e) {
+      System.assert(
+        e.getMessage().contains('invalid characters'),
+        'Exception should mention invalid characters: ' + e.getMessage()
+      );
+    }
+    Test.stopTest();
+  }
+
+  @IsTest
+  static void testInvoke_PathParameterNull_ThrowsException() {
+    // Given
+    Map<String, String> credentials = new Map<String, String>{
+      'token' => 'test_access_token'
+    };
+    TestHttpClient client = new TestHttpClient(
+      credentials,
+      'https://api.example.com'
+    );
+
+    Map<String, String> pathParams = new Map<String, String>{ 'id' => null };
+
+    Test.setMock(
+      HttpCalloutMock.class,
+      new MockHttpResponse(200, '{"message": "success"}')
+    );
+
+    // When/Then
+    Test.startTest();
+    try {
+      client.testInvoke(
+        'GET',
+        'resources/{id}',
+        pathParams,
+        null,
+        null,
+        60000,
+        TestResponse.class
+      );
+      System.assert(
+        false,
+        'Should throw IllegalArgumentException for null path parameter'
+      );
+    } catch (IllegalArgumentException e) {
+      System.assert(
+        e.getMessage().contains('cannot be null'),
+        'Exception should mention null: ' + e.getMessage()
+      );
+    }
+    Test.stopTest();
+  }
+
+  @IsTest
+  static void testMultipartInvoke_PathParameterWithDotDot_ThrowsException() {
+    // Given
+    Map<String, String> credentials = new Map<String, String>{
+      'token' => 'test_access_token'
+    };
+    TestHttpClientWithMultipart client = new TestHttpClientWithMultipart(
+      credentials,
+      'https://api.example.com'
+    );
+
+    Map<String, String> pathParams = new Map<String, String>{
+      'bucket' => '../../../etc/passwd'
+    };
+
+    Map<String, Object> formFields = new Map<String, Object>{
+      'file' => Blob.valueOf('test')
+    };
+
+    Test.setMock(
+      HttpCalloutMock.class,
+      new MockHttpResponse(200, '{"status": "success"}')
+    );
+
+    // When/Then
+    Test.startTest();
+    try {
+      client.testMultipartInvoke(
+        'POST',
+        'storage/{bucket}/upload',
+        pathParams,
+        null,
+        formFields,
+        30000,
+        MultipartUploadResponse.class
+      );
+      System.assert(
+        false,
+        'Should throw IllegalArgumentException for path traversal in multipart'
+      );
+    } catch (IllegalArgumentException e) {
+      System.assert(
+        e.getMessage().contains('invalid characters'),
+        'Exception should mention invalid characters: ' + e.getMessage()
+      );
+    }
+    Test.stopTest();
+  }
+
+  @IsTest
+  static void testInvokeForBlob_PathParameterWithDotDot_ThrowsException() {
+    // Given
+    Map<String, String> credentials = new Map<String, String>{
+      'token' => 'test_access_token'
+    };
+    TestHttpClient client = new TestHttpClient(
+      credentials,
+      'https://api.example.com'
+    );
+
+    Map<String, String> pathParams = new Map<String, String>{
+      'fileId' => '../../../etc/passwd'
+    };
+
+    Blob expectedBlob = Blob.valueOf('test content');
+    Test.setMock(
+      HttpCalloutMock.class,
+      new MockBlobHttpResponse(200, expectedBlob)
+    );
+
+    // When/Then
+    Test.startTest();
+    try {
+      client.testInvokeForBlob(
+        'GET',
+        'files/{fileId}/content',
+        pathParams,
+        null,
+        null,
+        60000
+      );
+      System.assert(
+        false,
+        'Should throw IllegalArgumentException for path traversal in invokeForBlob'
+      );
+    } catch (IllegalArgumentException e) {
+      System.assert(
+        e.getMessage().contains('invalid characters'),
+        'Exception should mention invalid characters: ' + e.getMessage()
+      );
+    }
+    Test.stopTest();
+  }
+
+  // ============================================================
+  // Multipart Blob Size Validation Tests
+  // ============================================================
+
+  @IsTest
+  static void testMultipartInvoke_OversizedBlob_ThrowsException() {
+    // Given
+    Map<String, String> credentials = new Map<String, String>{
+      'token' => 'test_access_token'
+    };
+    TestHttpClientWithMultipart client = new TestHttpClientWithMultipart(
+      credentials,
+      'https://api.example.com'
+    );
+
+    // Create a blob larger than 3MB limit
+    // We'll create a string that when converted to Blob exceeds limit
+    // Each character is roughly 1 byte, so 3,000,001 characters = ~3MB + 1 byte
+    String largeContent = 'X'.repeat(3000001);
+    Blob oversizedBlob = Blob.valueOf(largeContent);
+
+    Map<String, Object> formFields = new Map<String, Object>{
+      'file' => oversizedBlob
+    };
+
+    Test.setMock(
+      HttpCalloutMock.class,
+      new MockHttpResponse(200, '{"status": "success"}')
+    );
+
+    // When/Then
+    Test.startTest();
+    try {
+      client.testMultipartInvoke(
+        'POST',
+        'storage/upload',
+        null,
+        null,
+        formFields,
+        30000,
+        MultipartUploadResponse.class
+      );
+      System.assert(false, 'Should throw HttpClientException for oversized blob');
+    } catch (HttpClientException e) {
+      System.assert(
+        e.getMessage().contains('exceeds maximum'),
+        'Exception should mention size limit: ' + e.getMessage()
+      );
+    }
+    Test.stopTest();
+  }
+
+  // ============================================================
+  // Image Field Filtering - Non-Image Fields Preserved
+  // ============================================================
+
+  @IsTest
+  static void testBuildFilteredJson_ImageUrlNotFiltered() {
+    // Given - Test that imageUrl, imageId, imagePath fields are NOT filtered
+    Map<String, String> credentials = new Map<String, String>{
+      'token' => 'test_access_token'
+    };
+    TestHttpClient client = new TestHttpClient(
+      credentials,
+      'https://api.example.com'
+    );
+
+    // JSON with various image-prefixed fields that should NOT be filtered
+    String jsonInput = '{"message": "test", "imageUrl": "http://example.com/image.jpg", "imageId": "img-123", "imagePath": "/path/to/image", "imageCount": 5}';
+    JSONParser parser = JSON.createParser(jsonInput);
+    parser.nextToken();
+
+    JSONGenerator gen = JSON.createGenerator(false);
+
+    // When
+    Test.startTest();
+    client.testBuildFilteredJson(parser, gen);
+    Test.stopTest();
+
+    // Then - These fields should be preserved (not filtered)
+    String result = gen.getAsString();
+    System.assert(
+      result.contains('"imageUrl"'),
+      'imageUrl should NOT be filtered: ' + result
+    );
+    System.assert(
+      result.contains('"imageId"'),
+      'imageId should NOT be filtered: ' + result
+    );
+    System.assert(
+      result.contains('"imagePath"'),
+      'imagePath should NOT be filtered: ' + result
+    );
+    System.assert(
+      result.contains('"imageCount"'),
+      'imageCount should NOT be filtered: ' + result
+    );
+  }
+
+  @IsTest
+  static void testBuildFilteredJson_ImageDataFieldFiltered() {
+    // Given - Test that image, imageData, imageBase64, image_data, image_base64 ARE filtered
+    Map<String, String> credentials = new Map<String, String>{
+      'token' => 'test_access_token'
+    };
+    TestHttpClient client = new TestHttpClient(
+      credentials,
+      'https://api.example.com'
+    );
+
+    // JSON with image data fields that SHOULD be filtered
+    String jsonInput = '{"message": "test", "image": "base64data", "imageData": "moredata", "imageBase64": "encoded", "image_data": "underscored", "image_base64": "also_encoded", "normalField": "keep"}';
+    JSONParser parser = JSON.createParser(jsonInput);
+    parser.nextToken();
+
+    JSONGenerator gen = JSON.createGenerator(false);
+
+    // When
+    Test.startTest();
+    client.testBuildFilteredJson(parser, gen);
+    Test.stopTest();
+
+    // Then - These fields should be filtered
+    String result = gen.getAsString();
+    System.assert(
+      !result.contains('"image"'),
+      'image should be filtered: ' + result
+    );
+    System.assert(
+      !result.contains('"imageData"'),
+      'imageData should be filtered: ' + result
+    );
+    System.assert(
+      !result.contains('"imageBase64"'),
+      'imageBase64 should be filtered: ' + result
+    );
+    System.assert(
+      !result.contains('"image_data"'),
+      'image_data should be filtered: ' + result
+    );
+    System.assert(
+      !result.contains('"image_base64"'),
+      'image_base64 should be filtered: ' + result
+    );
+    // But normal fields should be kept
+    System.assert(
+      result.contains('"message"'),
+      'message should be kept: ' + result
+    );
+    System.assert(
+      result.contains('"normalField"'),
+      'normalField should be kept: ' + result
+    );
+  }
+
+  // ============================================================
+  // PUT Method Body Handling Test
+  // ============================================================
+
+  @IsTest
+  static void testInvoke_PUTWithBody() {
+    // Given
+    Map<String, String> credentials = new Map<String, String>{
+      'token' => 'test_access_token'
+    };
+    TestHttpClient client = new TestHttpClient(
+      credentials,
+      'https://api.example.com'
+    );
+
+    Map<String, Object> requestBody = new Map<String, Object>{
+      'name' => 'updated',
+      'value' => 'new data'
+    };
+
+    MockHttpResponseWithRequestCapture mockResponse = new MockHttpResponseWithRequestCapture(
+      200,
+      '{"message": "updated", "code": 200}'
+    );
+    Test.setMock(HttpCalloutMock.class, mockResponse);
+
+    // When
+    Test.startTest();
+    TestResponse response = (TestResponse) client.testInvoke(
+      'PUT',
+      'test/endpoint',
+      null,
+      null,
+      requestBody,
+      60000,
+      TestResponse.class
+    );
+    Test.stopTest();
+
+    // Then
+    System.assertNotEquals(null, response, 'Response should not be null');
+    System.assertEquals('updated', response.message, 'Message should match');
+
+    // Verify the request body was sent
+    String capturedBody = mockResponse.getCapturedRequestBody();
+    System.assertNotEquals(
+      null,
+      capturedBody,
+      'PUT request should have a body'
+    );
+    System.assert(
+      capturedBody.contains('name'),
+      'Body should contain name field'
+    );
+    System.assert(
+      capturedBody.contains('value'),
+      'Body should contain value field'
+    );
   }
 }
