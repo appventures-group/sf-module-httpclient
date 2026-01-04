@@ -3783,10 +3783,10 @@ private class HttpClientTest {
       'https://api.example.com'
     );
 
-    // Create a blob larger than 3MB limit
+    // Create a blob larger than 4MB limit
     // We'll create a string that when converted to Blob exceeds limit
-    // Each character is roughly 1 byte, so 3,000,001 characters = ~3MB + 1 byte
-    String largeContent = 'X'.repeat(3000001);
+    // Each character is roughly 1 byte, so 4,000,001 characters = ~4MB + 1 byte
+    String largeContent = 'X'.repeat(4000001);
     Blob oversizedBlob = Blob.valueOf(largeContent);
 
     Map<String, Object> formFields = new Map<String, Object>{

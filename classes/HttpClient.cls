@@ -4,8 +4,9 @@
  *              request building, response parsing, and error handling
  */
 public abstract with sharing class HttpClient {
-  // Maximum blob size for multipart uploads (~3MB to stay within 6MB heap limit after base64 encoding)
-  private static final Integer MAX_BLOB_SIZE_BYTES = 3000000;
+  // Maximum blob size for multipart uploads (4MB becomes ~5.3MB after base64 encoding, fits in 6MB sync heap)
+  // For async contexts with 12MB heap, callers can override by catching the exception and handling larger files
+  private static final Integer MAX_BLOB_SIZE_BYTES = 4000000;
 
   // Callout tracking for governor limit protection
   private static Integer calloutCount = 0;

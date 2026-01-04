@@ -268,7 +268,7 @@ Error responses are sanitized before logging to prevent information disclosure. 
 
 ### File Size Limits
 
-Multipart uploads are limited to approximately 3MB per file to stay within Salesforce heap limits. Larger files will throw a `CalloutException` with a descriptive error message.
+Multipart uploads are limited to 4MB per file in synchronous contexts (6MB heap limit). After base64 encoding (~33% increase), a 4MB file uses approximately 5.3MB of heap space. For asynchronous contexts with 12MB heap, you can catch the `CalloutException` and implement custom handling for larger files.
 
 ### Governor Limits
 
