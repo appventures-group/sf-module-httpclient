@@ -165,7 +165,7 @@ public abstract with sharing class HttpClient {
   ) {
     String lowerHeaderName = headerName.toLowerCase();
     for (String key : response.getHeaderKeys()) {
-      if (key != null && key.toLowerCase() == lowerHeaderName) {
+      if (key != null && key.toLowerCase().equals(lowerHeaderName)) {
         return response.getHeader(key);
       }
     }
@@ -837,7 +837,7 @@ public abstract with sharing class HttpClient {
         } else {
           // Skip image fields entirely to save heap space
           if (
-            fieldName.toLowerCase() == 'image' ||
+            fieldName.toLowerCase().equals('image') ||
             fieldName.toLowerCase().startsWith('image')
           ) {
             parser.nextToken(); // move to value
